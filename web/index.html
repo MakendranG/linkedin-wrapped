@@ -158,7 +158,7 @@ footer{padding:18px 28px;color:var(--page-muted);font-size:12px;border-top:1px s
 
     <section class="pane" id="p-share">
       <h2>Export</h2>
-      <p class="hint">The video renders frame by frame, so it's smooth even on a slow laptop. It takes about as long as the video, or less. Keep this tab open while it runs.</p>
+      <p class="hint">The video renders frame by frame, so it's smooth even on a slow laptop. It takes about as long as the video, or less. Keep this tab open while it runs. You can switch to another tab.</p>
       <div class="btnrow">
         <button class="btn" id="mp4Btn" type="button">Download MP4</button>
         <button class="btn ghost" id="pngBtn" type="button">Poster PNG</button>
@@ -350,6 +350,11 @@ footer{padding:18px 28px;color:var(--page-muted);font-size:12px;border-top:1px s
   function save(blob, ext) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${fileBase()}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
   function lock(on) { ["mp4Btn", "pngBtn"].forEach(id => $(id).disabled = on); $("prog").hidden = !on; if (on) pause(); }
   const offscreen = () => { const c = document.createElement("canvas"); c.width = R.W; c.height = R.H; return c; };
+  // Yield to the event loop without setTimeout: browsers throttle timers in background tabs
+  // (to about once a second, or once a minute after a while), which stalls the export.
+  // MessageChannel callbacks aren't throttled, so the render keeps going when the tab is hidden.
+  const yieldNow = (() => { const ch = new MessageChannel(), q = []; ch.port1.onmessage = () => { const r = q.shift(); if (r) r(); }; return () => new Promise(r => { q.push(r); ch.port2.postMessage(0); }); })();
+  const drained = enc => new Promise(r => { if (enc.encodeQueueSize <= 6) return r(); const on = () => { if (enc.encodeQueueSize <= 6) { enc.removeEventListener("dequeue", on); r(); } }; if ("ondequeue" in enc) enc.addEventListener("dequeue", on); else yieldNow().then(r); });
   $("pngBtn").onclick = async () => { lock(true); const c = offscreen(); R.drawFrame(c.getContext("2d"), S.total - .05, S); c.toBlob(b => { save(b, "png"); lock(false); say("Saved the poster.", "ok"); }, "image/png"); };
 
   $("mp4Btn").onclick = async () => {
@@ -369,8 +374,8 @@ footer{padding:18px 28px;color:var(--page-muted);font-size:12px;border-top:1px s
           R.drawFrame(cx, Math.min(f / FPS, S.total), S);
           const vf = new VideoFrame(c, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
           enc.encode(vf, { keyFrame: f % 60 === 0 }); vf.close();
-          while (enc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 4));
-          if (f % 10 === 0) { $("prog").value = f / frames; say(`Rendering frame ${f} of ${frames}…`); await new Promise(r => setTimeout(r, 0)); }
+          while (enc.encodeQueueSize > 6) { await drained(enc); if (err) throw err; }
+          if (f % 10 === 0) { $("prog").value = f / frames; say(`Rendering frame ${f} of ${frames}…`); await yieldNow(); }
         }
         await enc.flush(); if (err) throw err; mux.finalize();
         save(new Blob([mux.target.buffer], { type: "video/mp4" }), "mp4"); say("Saved the MP4 (1080×1350, H.264).", "ok");
@@ -378,13 +383,15 @@ footer{padding:18px 28px;color:var(--page-muted);font-size:12px;border-top:1px s
         // Fallback: record the canvas in real time as WebM
         const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
         if (!mime) throw new Error("this browser can't record video. Try a recent Chrome, Edge, Firefox or Safari");
-        say("This browser has no MP4 encoder, so it's recording a WebM in real time…");
+        say("This browser has no MP4 encoder, so it's recording a WebM in real time. Keep this tab in front until it finishes.");
+        const warn = () => { if (document.hidden) say("Recording paused because this tab is in the background. Come back to this tab, then export again.", "err"); };
+        document.addEventListener("visibilitychange", warn);
         const stream = c.captureStream(FPS), rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 10e6 }), chunks = [];
         rec.ondataavailable = e => e.data.size && chunks.push(e.data);
         const done = new Promise(r => rec.onstop = r); rec.start();
         const t0 = performance.now();
         await new Promise(res => { (function tick() { const tt = (performance.now() - t0) / 1000; R.drawFrame(cx, Math.min(tt, S.total), S); $("prog").value = tt / (S.total + 1.5); if (tt < S.total + 1.5) requestAnimationFrame(tick); else res(); })(); });
-        rec.stop(); await done; save(new Blob(chunks, { type: "video/webm" }), "webm"); say("Saved a WebM. LinkedIn accepts it, or convert it to MP4 first.", "ok");
+        rec.stop(); await done; document.removeEventListener("visibilitychange", warn); save(new Blob(chunks, { type: "video/webm" }), "webm"); say("Saved a WebM. LinkedIn accepts it, or convert it to MP4 first.", "ok");
       }
     } catch (e) { say("Export failed: " + (e.message || e), "err"); }
     lock(false); $("prog").value = 0;
