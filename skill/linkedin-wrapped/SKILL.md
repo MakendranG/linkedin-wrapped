@@ -72,6 +72,13 @@ Palettes: aurora, ocean, citrus, orchid, ember. It takes about 40 s for the auro
 
 Write it in the user's voice with their real numbers, ending with `#LinkedInWrapped`. If they want to share a link, end with "📖 To read more about this, check the first comment 👇" and tell them to post the link as the first comment once the post is live. To post: **Start a post → Video**, pick the MP4, paste the caption.
 
+Then offer an optional first comment. Ask first, and leave it out if they'd rather not:
+
+> Made with the free linkedin-wrapped skill: https://github.com/MakendranG/linkedin-wrapped
+> 👥 Want to build things like this with AWS Quick? Join the AWS Quick User Group – Bengaluru: https://www.linkedin.com/groups/26260146/
+
+Both links go in that comment, never in the post body. It credits the tool and gives readers who ask "how did you make this?" somewhere to go.
+
 ## Output
 An MP4 (1080×1350, 30 fps, H.264) or an animated GIF when no ffmpeg is available, a poster PNG, and a caption.
 
