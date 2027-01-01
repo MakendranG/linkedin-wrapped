@@ -6,6 +6,8 @@ Turn your own LinkedIn analytics export into a 22-second, 1080×1350 year-in-rev
 
 <sub>Rendered from sample data, not a real profile.</sub>
 
+**Made your video?** Share it in the [AWS Quick User Group – Bengaluru](https://www.linkedin.com/groups/26260146/), where we post what we build with AWS Quick and help each other with skills like this one.
+
 > A personal, open-source project. It isn't an official LinkedIn, AWS, Anthropic or OpenAI product, and none of them sponsor it.
 
 ## Pick how you want to use it
@@ -92,6 +94,10 @@ Add `--check` to print the month table and stop. `imageio-ffmpeg` brings its own
 ├── AGENTS.md                      # guidance for coding agents working on this repo
 └── LICENSE, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, THIRD-PARTY-LICENSES.md
 ```
+
+## Community
+
+This started in the [AWS Quick User Group – Bengaluru](https://www.linkedin.com/groups/26260146/). Join to share your Wrapped, ask questions about the skill, and see what others are building with AWS Quick. It's free and open to anyone.
 
 ## Contributing
 
